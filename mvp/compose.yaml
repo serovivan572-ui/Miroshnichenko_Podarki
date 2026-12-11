@@ -1,0 +1,62 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: podarok
+      POSTGRES_USER: podarok
+      POSTGRES_PASSWORD: ${PODAROK_DB_PASSWORD:?Set PODAROK_DB_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U podarok -d podarok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+  app:
+    build: .
+    env_file: .env
+    environment:
+      PODAROK_DEBUG: "0"
+      PODAROK_HOSTS: ${PODAROK_DOMAIN:?Set PODAROK_DOMAIN},localhost
+      PODAROK_ORIGIN: https://${PODAROK_DOMAIN}
+      PGHOST: db
+      PGDATABASE: podarok
+      PGUSER: podarok
+      PGPASSWORD: ${PODAROK_DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        python manage.py migrate --noinput
+        python manage.py collectstatic --noinput
+        exec gunicorn podarok.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 30
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+  web:
+    image: caddy:2-alpine
+    environment:
+      PODAROK_DOMAIN: ${PODAROK_DOMAIN}
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+volumes:
+  postgres:
+  caddy-data:
+  caddy-config:

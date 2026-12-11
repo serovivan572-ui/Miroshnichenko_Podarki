@@ -4,7 +4,8 @@
   "private": true,
   "description": "Подарок — UI/UX и интерактивный прототип для практической работы № 7",
   "scripts": {
-    "ui:check": "node scripts/ui-check.cjs"
+    "ui:check": "node scripts/ui-check.cjs",
+    "mvp:check": "node scripts/check-mvp.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"
